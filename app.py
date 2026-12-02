@@ -4,6 +4,7 @@ import librosa
 import numpy as np
 import os
 import tempfile
+from pathlib import Path
 
 st.set_page_config(
     page_title='Детектор дипфейк-аудио',
@@ -15,9 +16,13 @@ st.write("Загрузи аудиофайл в форме '.flac', '.wav' или
 
 @st.cache_resource
 def load_trained_model():
-    model_path = 'model_for.pkl'
-    if not os.path.exists(model_path):
+    base_dir = Path(__file__).resolve().parent
+    model_path = base_dir / "model" / "model_for.pkl"
+
+    if not model_path.exists():
+        st.error(f"Модель не найдена: {model_path}")
         return None
+
     return joblib.load(model_path)
 
 model = load_trained_model()
