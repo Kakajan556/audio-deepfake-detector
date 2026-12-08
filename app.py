@@ -1,73 +1,83 @@
-import streamlit as st
-import joblib
-import librosa
-import numpy as np
 import os
 import tempfile
 from pathlib import Path
 
+import streamlit as st
+
+from src.audio_processing import extract_features
+from src.prediction import load_model, predict_features
+
+
 st.set_page_config(
-    page_title='Детектор дипфейк-аудио',
-    layout='centered'
+    page_title="Детектор дипфейк-аудио",
+    layout="centered",
 )
 
-st.title('---Детектор дипфейк-аудио---')
-st.write("Загрузи аудиофайл в форме '.flac', '.wav' или '.mp3'.")
+st.title("---Детектор дипфейк-аудио---")
+st.write("Загрузи аудиофайл в формате WAV, FLAC или MP3.")
+
+BASE_DIR = Path(__file__).resolve().parent
+MODEL_PATH = BASE_DIR / "model" / "model_for.pkl"
+
 
 @st.cache_resource
-def load_trained_model():
-    base_dir = Path(__file__).resolve().parent
-    model_path = base_dir / "model" / "model_for.pkl"
+def get_model():
+    return load_model(MODEL_PATH)
 
-    if not model_path.exists():
-        st.error(f"Модель не найдена: {model_path}")
-        return None
 
-    return joblib.load(model_path)
+try:
+    model = get_model()
+    st.success("Модель успешно загружена и готова к работе.")
 
-model = load_trained_model()
-if model is None:
-    st.error("Файл модели 'model_for.pkl' не найден!")
-else:
-    st.success('Модель успешно загружено и готова к работе')
+    uploaded_file = st.file_uploader(
+        "Выберите файл для проверки",
+        type=["wav", "flac", "mp3"],
+    )
 
-    uploaded_file = st.file_uploader("Выберите файл для проверки", type=["wav", "flac", "mp3"])
     if uploaded_file is not None:
-        st.audio(uploaded_file, format='audio/wav')
+        st.audio(uploaded_file)
 
-        if st.button('Проверить на дипфейк', type='primary'):
-            with st.spinner('Анализизуем аудио и извлекаем MFFC признаки...'):
-                with tempfile.NamedTemporaryFile(delete=False, suffix=os.path.splitext(uploaded_file.name)[1]) as tmp_file:
-                    tmp_file.write(uploaded_file.getvalue())
-                    tmp_path = tmp_file.name
+        if st.button("Проверить на дипфейк", type="primary"):
+            suffix = Path(uploaded_file.name).suffix.lower()
+
+            with st.spinner("Анализируем аудио и извлекаем признаки..."):
+                temporary_path = None
+
                 try:
-                    y, sr = librosa.load(tmp_path, sr=16000)
+                    with tempfile.NamedTemporaryFile(
+                        delete=False,
+                        suffix=suffix,
+                    ) as temporary_file:
+                        temporary_file.write(uploaded_file.getvalue())
+                        temporary_path = temporary_file.name
 
-                    mfccs = librosa.feature.mfcc(y=y, sr=sr, n_mfcc=40)
-                    delta = librosa.feature.delta(mfccs)
-                    features = np.concatenate([
-                            mfccs.mean(axis=1), mfccs.std(axis=1),
-                            delta.mean(axis=1), delta.std(axis=1)
-                        ]).reshape(1, -1)
+                    features = extract_features(temporary_path)
+                    prediction, confidence, _ = predict_features(model, features)
 
-                    features = features.reshape(1, -1)
-
-                    prediction = model.predict(features)[0]
-                    probabilities = model.predict_proba(features)[0]
-
-                    confidence = probabilities[prediction] * 100
-
-                    st.markdown('---')
-                    st.subheader('Результат анализа:')
+                    st.markdown("---")
+                    st.subheader("Результат анализа:")
 
                     if prediction == 0:
                         st.success("**Это живой голос (Bonafide)**")
-                        st.write(f'Уверенность модели: **{confidence:.2f}%**')
+                    elif prediction == 1:
+                        st.error("**Внимание! Обнаружен дипфейк (Spoof)**")
                     else:
-                        st.error('**Внимание! Обнаружен дипфейк (Spoof)**')
-                        st.write(f'Уверреность модели: **{confidence:.2f}%**')
-                except Exception as e:
-                    st.error(f'Произошла ошибка при обработке файла: {e}')
+                        st.warning(f"Модель вернула неизвестный класс: {prediction}")
+
+                    st.write(
+                        f"Оценка модели для выбранного класса: **{confidence:.2f}%**"
+                    )
+                    st.caption(
+                        "Это оценка классификатора, а не обязательно "
+                        "калиброванная вероятность."
+                    )
+
+                except Exception as error:
+                    st.error(f"Не удалось обработать аудио: {error}")
+
                 finally:
-                    if os.path.exists(tmp_path):
-                        os.remove(tmp_path)
+                    if temporary_path and os.path.exists(temporary_path):
+                        os.remove(temporary_path)
+
+except Exception as error:
+    st.error(f"Не удалось загрузить модель: {error}")
