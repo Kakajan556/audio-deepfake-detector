@@ -64,9 +64,14 @@ Then run `python bot.py`. The bot accepts voice messages and audio files up to 2
 
 Download the datasets first: [FoR](https://bil.eecs.yorku.ca/datasets/), [ASVspoof 2019](https://doi.org/10.7488/ds/2555), [LibriSpeech](https://www.openslr.org/12).
 
-1. Set `ROOT` and `OUT` in `features_for.py` and run it.
-2. Run `train_for.py` from the `OUT` folder. The ASVspoof test also needs `x_data.npy`, `Y_data.npy` and `speakers.npy`.
-3. Move `model_for.pkl` to `model/`.
+The scripts contain local Windows paths. Change them to your own folders before running.
+
+1. Run `features_for.py` to extract FoR-Norm features into its `OUT` folder.
+2. From the same folder, run `features_asv.py`. It creates `x_data.npy`, `Y_data.npy` and `speakers.npy`.
+3. From the same folder, run `train_for.py`. It trains the model and prints the main results.
+4. Move `model_for.pkl` to `model/`.
+
+To repeat the speaker split experiment, run `experiment_13mfcc.py`.
 
 ## Files
 
@@ -76,6 +81,7 @@ Download the datasets first: [FoR](https://bil.eecs.yorku.ca/datasets/), [ASVspo
 | `bot.py` | Telegram bot |
 | `src/` | audio processing and prediction used by the bot |
 | `features_for.py` | feature extraction for FoR-Norm |
+| `features_asv.py` | feature extraction for the ASVspoof test |
 | `train_for.py` | training and evaluation of the app model |
 | `experiment_13mfcc.py` | speaker split experiment |
 
