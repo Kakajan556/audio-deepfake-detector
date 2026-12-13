@@ -50,7 +50,7 @@ The application follows this general pipeline:
 - **scikit-learn** — machine learning model and evaluation
 - **Joblib** — model serialization
 - **SoundFile** — audio file support
-- **Streamlit** — web application interface
+- **aiogram** — web application interface
 
 ## Features
 
