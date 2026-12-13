@@ -1,195 +1,69 @@
 # Audio Deepfake Detector
 
-An audio classification project that uses machine learning to distinguish between **bonafide (genuine) speech** and **spoofed or AI-generated speech**.
+A Random Forest model that classifies a speech recording as real (bonafide) or fake (spoof). It is available as a [Streamlit app](https://audio-deepfake-detector-nd3wkwx5muxc4eh4lyhiws.streamlit.app/) and as a Telegram bot.
 
-The project combines audio feature extraction with a Random Forest classifier and provides a simple web interface built with Streamlit. Users can upload an audio file and receive a prediction from the trained model.
+This is a research prototype. Its answer is not proof that a recording is real or fake.
 
-> **Note:** This is an experimental research prototype. Its predictions should not be treated as proof that an audio recording is genuine or fake.
+## How it works
 
-## Table of Contents
+1. Audio is loaded as 16 kHz mono with Librosa.
+2. 40 MFCCs and their deltas are calculated.
+3. The mean and standard deviation over time give 160 features.
+4. A Random Forest with 300 trees makes the prediction.
 
-- [Project Overview](#project-overview)
-- [How It Works](#how-it-works)
-- [Technologies](#technologies)
-- [Features](#features)
-- [Project Structure](#project-structure)
-- [Installation](#installation)
-- [Run Locally](#run-locally)
-- [Using the Application](#using-the-application)
-- [Model and Feature Extraction](#model-and-feature-extraction)
-- [Research and Evaluation](#research-and-evaluation)
-- [Limitations](#limitations)
-- [Future Improvements](#future-improvements)
-- [Author](#author)
+## Results
 
-## Project Overview
+| Experiment | Test data | Accuracy |
+|---|---|---|
+| 13 MFCCs, ASVspoof 2019 LA + LibriSpeech, random split | 20% of the data | 94.64% |
+| Same, speaker-independent split (5 folds) | unseen speakers | 88.15% |
+| 160 features, trained on FoR-Norm | FoR-Norm testing set | about 81% |
+| Same model | ASVspoof 2019 LA training partition | 13.30% |
 
-Synthetic speech and audio manipulation technologies are becoming increasingly accessible. This project explores how machine learning can be used to identify differences between genuine and spoofed speech recordings.
+On ASVspoof the balanced accuracy is 51.73%: the model labels almost all fake recordings as real. A good result on one dataset did not carry over to another.
 
-The detector extracts numerical features from an audio recording and passes them to a trained **Random Forest** model. The application displays the model's predicted class and its output scores.
+The first experiment has a limitation: LibriSpeech contains only real speech, so the model may partly recognise the source of a recording.
 
-The project was developed as an independent machine learning and audio-processing research project.
+## Setup
 
-## How It Works
-
-The application follows this general pipeline:
-
-1. **Audio upload** — the user uploads an audio recording.
-2. **Audio preprocessing** — the recording is loaded, converted to mono where necessary, and resampled to 16 kHz.
-3. **Feature extraction** — the system calculates Mel-Frequency Cepstral Coefficients (MFCCs) and first-order Delta features.
-4. **Feature aggregation** — temporal means and standard deviations are calculated to create a fixed-length feature vector.
-5. **Classification** — the feature vector is passed to a trained Random Forest classifier.
-6. **Prediction** — the application displays the predicted class and model output scores.
-
-## Technologies
-
-- **Python** — main programming language
-- **Librosa** — audio loading and feature extraction
-- **NumPy** — numerical operations
-- **Pandas** — data handling
-- **scikit-learn** — machine learning model and evaluation
-- **Joblib** — model serialization
-- **SoundFile** — audio file support
-- **aiogram** — web application interface
-
-## Features
-
-- Upload audio recordings through a web interface.
-- Process audio at a consistent sample rate of 16 kHz.
-- Extract MFCC and Delta-based features.
-- Classify recordings into bonafide or spoof classes.
-- Display the model's prediction and output scores.
-- Run the application locally or access the deployed demo.
-
-## Project Structure
-
-The repository may contain the following main files and directories:
-
-```text
-audio-deepfake-detector/
-├── app.py                  # Streamlit application
-├── features_for.py         # Audio feature extraction
-├── train_for.py            # Model training script
-├── requirements.txt        # Python dependencies
-├── model/
-│   └── model_for.pkl       # Trained model (if included)
-├── .gitignore
-└── README.md
 ```
-
-The exact contents of the `model/` directory may vary depending on how the model is stored in the repository. If the trained model is not included, follow the project-specific instructions for obtaining it before launching the application.
-
-## Installation
-
-### 1. Clone the repository
-
-```bash
 git clone https://github.com/Kakajan556/audio-deepfake-detector.git
 cd audio-deepfake-detector
-```
-
-### 2. Create a virtual environment (recommended)
-
-```bash
 python -m venv .venv
-```
-
-Activate it:
-
-**Windows**
-```bash
-.venv\Scripts\activate
-```
-
-**macOS / Linux**
-```bash
-source .venv/bin/activate
-```
-
-### 3. Install dependencies
-
-```bash
+.venv\Scripts\activate        # macOS/Linux: source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-Use a Python version compatible with the dependency versions in `requirements.txt`.
+## Run the web app
 
-## Run Locally
-
-Start the Streamlit application:
-
-```bash
+```
 streamlit run app.py
 ```
 
-Streamlit will provide a local URL in the terminal. Open that URL in your browser to use the detector.
+It accepts WAV, FLAC and MP3 files.
 
-## Using the Application
+## Run the Telegram bot
 
-1. Open the Streamlit application.
-2. Upload a supported audio file.
-3. Wait for the audio processing and prediction to finish.
-4. Review the predicted class and the scores displayed by the application.
+Create a bot with [@BotFather](https://t.me/BotFather), then add a `.env` file to the project folder:
 
-The application currently supports **WAV, FLAC, and MP3** uploads.
-
-## Model and Feature Extraction
-
-The deployed application uses a Random Forest classifier.
-
-The feature extraction pipeline is based on:
-
-- 40 MFCC coefficients;
-- first-order Delta features calculated from the MFCC matrix;
-- temporal mean and standard deviation for both feature matrices.
-
-This produces a **160-dimensional feature vector**:
-
-```text
-40 MFCC means
-+ 40 MFCC standard deviations
-+ 40 Delta means
-+ 40 Delta standard deviations
-= 160 features
+```
+BOT_TOKEN=your_token
 ```
 
-The application must use the same feature extraction procedure and feature order that were used when training the model. Changing the preprocessing or feature configuration without retraining and validating the model can lead to incorrect predictions.
+```
+python bot.py
+```
 
-The model's output scores are classifier scores. Unless probability calibration has been evaluated, they should not be interpreted as calibrated probabilities of an audio recording being fake or genuine.
+The bot accepts voice messages and audio files up to 20 MB. It works only while the script is running. Accuracy on compressed Telegram voice messages has not been measured.
 
-## Research and Evaluation
+## Train the model
 
-The project is also being developed as a research study. The experiments investigate audio feature representations, Random Forest classification, and the ability of a model to generalize across different datasets.
+The datasets are not included: [FoR](https://bil.eecs.yorku.ca/datasets/), [ASVspoof 2019](https://doi.org/10.7488/ds/2555), [LibriSpeech](https://www.openslr.org/12).
 
-An important part of this work is evaluating performance on data that is separate from the training data. Cross-dataset evaluation is particularly useful because audio recordings from different datasets can have different recording and processing characteristics.
-
-Reported metrics should always be accompanied by the dataset, data split, class distribution, and evaluation procedure used to obtain them. Results from different experiments should not be directly compared when their datasets or protocols differ.
-
-## Limitations
-
-- The system is a research prototype, not a certified forensic tool.
-- Performance may vary across datasets, speakers, recording devices, codecs, and audio conditions.
-- A prediction can be incorrect; the result should not be used as the only basis for important decisions.
-- Classifier output scores are not necessarily calibrated probabilities.
-- Generalization to unseen datasets and real-world recordings requires further evaluation.
-
-## Future Improvements
-
-Potential directions for further development include:
-
-- speaker-independent evaluation;
-- more extensive cross-dataset testing;
-- comparison of different audio feature configurations;
-- comparison with other machine learning classifiers;
-- robustness testing under different recording conditions;
-- evaluation with additional metrics such as ROC-AUC, PR-AUC, and Equal Error Rate (EER).
+1. Set `ROOT` (FoR-Norm folder) and `OUT` (output folder) in `features_for.py`, then run it.
+2. Run `train_for.py` from the output folder. The ASVspoof test also needs `x_data.npy`, `Y_data.npy` and `speakers.npy` there.
+3. Move the new `model_for.pkl` to `model/`.
 
 ## Author
 
-**Kakajan**
-
-GitHub: [@Kakajan556](https://github.com/Kakajan556)
-
----
-
-If you find this project interesting, feel free to explore the repository.
+Kakajan ([@Kakajan556](https://github.com/Kakajan556))
