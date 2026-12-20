@@ -1,0 +1,27 @@
+{
+  "name": "FoR_plus_ASVspoof__HistGradientBoosting_v2",
+  "threshold": 0.5200000000000001,
+  "metrics": {
+    "FoR testing": {
+      "balanced_accuracy": 0.8409,
+      "macro_f1": 0.8347,
+      "eer": 0.0662,
+      "real_recall": 0.9907,
+      "fake_recall": 0.6911
+    },
+    "ASVspoof dev": {
+      "balanced_accuracy": 0.9886,
+      "macro_f1": 0.974,
+      "eer": 0.013,
+      "real_recall": 0.9867,
+      "fake_recall": 0.9905
+    },
+    "ASVspoof eval": {
+      "balanced_accuracy": 0.7767,
+      "macro_f1": 0.5352,
+      "eer": 0.2551,
+      "real_recall": 0.9822,
+      "fake_recall": 0.5713
+    }
+  }
+}
