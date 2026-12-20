@@ -4,82 +4,92 @@
 
 ## Introduction
 
-Speech synthesis and voice conversion can now produce recordings that sound like a real person. Such recordings are already used for fraud and disinformation, so there is a practical need to tell real speech from fake.
+Speech synthesis and voice conversion can now produce recordings that sound like a real person. Such recordings can be misused for fraud and disinformation, so there is a practical need to distinguish genuine speech from synthetic audio.
 
-In this project I tested whether a simple detector that works on one dataset still works on speech from another. I chose classical methods on purpose. They let me see every step: how the audio is turned into numbers, how the model is trained and where it fails.
+This project explores how well machine-learning models can detect synthetic speech, especially when recordings come from datasets and generation systems that were not used during training. I started with classical approaches such as Random Forest and Logistic Regression, then tested different feature sets and training data to understand where the models fail.
 
-I used three open datasets: ASVspoof 2019 LA, LibriSpeech and FoR-Norm. I described each recording with MFCC features and classified it with a Random Forest. I then tested the model on new speakers, on another dataset and on a few voices I generated myself. The result is a working web app and Telegram bot, but also a clear limit: the model that looked good on its own data did not carry over to other data.
+The current version uses **HistGradientBoostingClassifier** from scikit-learn. I changed both the model and the audio feature-extraction pipeline after earlier experiments showed that the initial Random Forest model did not generalise well to unfamiliar synthetic voices.
 
-## Methodology
+The project includes a web app and a Telegram bot for testing audio recordings.
 
-**Features.** Librosa loads each recording as 16 kHz mono. I extract 40 MFCCs and their deltas, then take the mean and standard deviation over time. This gives 160 features per recording. In my first experiment I used only the mean of 13 MFCCs.
+## Current model
 
-**Model.** I use scikit-learn. The main model is a Random Forest with 300 trees and `class_weight="balanced"`, because the datasets contain different numbers of real and fake recordings. A Random Forest is built once and does not train in epochs. For comparison I also trained logistic regression with standardised features.
+### Classifier
 
-**Experiments.**
+The current detector uses `HistGradientBoostingClassifier`. It replaced the earlier Random Forest model after experiments showed that changing the training data and feature representation, together with testing a different classifier, produced better results.
 
-1. Speaker split. ASVspoof 2019 LA plus real speech from LibriSpeech, 13 MFCCs, 100 trees. I compared a random split with one where the test speakers never appear in training.
-2. Cross-dataset test. I trained on the FoR-Norm training split and tested on its validation and testing splits and on ASVspoof 2019 LA.
-3. Training on two datasets. The same model trained on FoR-Norm and ASVspoof together, tested on the FoR-Norm testing split and ASVspoof dev.
-4. Logistic regression instead of Random Forest, on the same data.
+HistGradientBoostingClassifier is a gradient-boosting model based on decision trees. Unlike the earlier Random Forest, which combines many independently trained trees, it builds trees sequentially, with each stage learning to reduce errors made by the previous stages.
 
-**Metrics.** Accuracy alone is misleading here because ASVspoof has far more fake recordings than real ones. I also report balanced accuracy (the average recall of the two classes) and EER, the error rate at the threshold where missed fakes and rejected real recordings are equally frequent. Lower EER is better, and 50% means random guessing.
+### Audio features
 
-**Data used.**
+The current feature-extraction pipeline produces **378 features per recording**. It combines several types of audio descriptors, including:
 
-| Set | Real | Fake |
-|---|---|---|
-| FoR-Norm validation | 5,398 | 5,396 |
-| FoR-Norm testing | 2,264 | 2,370 |
-| ASVspoof 2019 LA train | 2,580 | 22,800 |
-| ASVspoof 2019 LA dev | 2,548 | 22,296 |
+- MFCC features;
+- LFCC features;
+- spectral characteristics;
+- voice-related and statistical descriptors.
 
-## Results
+The audio-processing pipeline also includes preprocessing steps such as silence handling and RMS-based loudness normalisation. The same feature-extraction procedure must be used during training and inference.
 
-### Experiment 2: trained on FoR-Norm
+Earlier experiments used 160 features based on 40 MFCC coefficients and their first-order deltas, with mean and standard deviation statistics. Those experiments are retained below as part of the project's development history; they do not describe the current feature pipeline.
 
-| Tested on | Accuracy | Balanced accuracy | EER |
-|---|---|---|---|
-| FoR-Norm validation | 98.40% | 98.40% | 1.20% |
-| FoR-Norm testing | 80.77% | 80.75% | 19.01% |
-| ASVspoof 2019 LA train | 13.30% | 51.73% | 42.34% |
+## Datasets
 
-The model reaches 98% on the validation split, but on the testing split of the same dataset it drops to about 81%. On ASVspoof it labels almost all fake recordings as real.
+The project experiments use three public datasets:
 
-### Experiment 1: new speakers
+- **FoR-Norm** — real and synthetic speech.
+- **ASVspoof 2019 LA** — bona fide and spoofed speech.
+- **LibriSpeech** — real speech used in the earlier experiments.
 
-| Split | Accuracy | Balanced accuracy |
-|---|---|---|
-| Random 80/20 | 94.64% | 86.89% |
-| Stratified 80/20 | 94.73% | 87.89% |
-| Speaker-independent, 5 folds | 88.15% | 76.37% |
+The datasets have different recording conditions and class distributions. This makes cross-dataset evaluation useful for checking whether a model has learned general characteristics of synthetic speech or dataset-specific patterns.
 
-In this set about 81% of the recordings are fake, so always answering "fake" would already give about 81% accuracy. LibriSpeech contains only real speech, so the model may partly recognise which dataset a recording comes from.
+## Experiments and results
 
-### Experiments 3 and 4: two datasets and two models
+### Earlier experiments: MFCC features and baseline models
 
-Each cell shows balanced accuracy / EER.
+The first experiments used MFCC-based features and Random Forest with 300 trees. Logistic Regression was also tested as a comparison.
 
-| Training data | Model | FoR testing | ASVspoof dev |
-|---|---|---|---|
+| Training data | Model | FoR testing: balanced accuracy / EER | ASVspoof dev: balanced accuracy / EER |
+|---|---|---:|---:|
 | FoR | Random Forest | 80.75% / 19.01% | 52.41% / 42.26% |
-| FoR | Logistic regression | 71.18% / 29.09% | 52.80% / 33.44% |
+| FoR | Logistic Regression | 71.18% / 29.09% | 52.80% / 33.44% |
 | FoR + ASVspoof | Random Forest | 86.83% / 12.39% | 64.17% / 16.63% |
-| FoR + ASVspoof | Logistic regression | 76.56% / 22.66% | 68.46% / 24.03% |
+| FoR + ASVspoof | Logistic Regression | 76.56% / 22.66% | 68.46% / 24.03% |
 
-Adding ASVspoof to the training data helped both models. Replacing the model did not solve the transfer problem on its own. ASVspoof dev has the same attack types as the training partition, so these numbers are not a test on unseen attacks.
+Adding ASVspoof to the training data improved cross-dataset results, but the earlier models still struggled to detect synthetic speech from unfamiliar sources. Replacing Random Forest with Logistic Regression did not solve the transfer problem on its own.
 
-I also tried a higher decision threshold (0.68). It improved real-speech recognition on ASVspoof dev, but on FoR testing the model then found only 16.88% of fake recordings, so I kept 0.50.
+### Current experiment: HistGradientBoostingClassifier
 
-### Modern synthetic voices
+The later experiment introduced a broader feature set and HistGradientBoostingClassifier.
 
-I tried both Random Forest models on five voices from TTSMaker and five LibriVox recordings. Both judged all real recordings correctly. Of the synthetic ones, the model trained on FoR found none and the one trained on two datasets found one. Ten files are too few to measure accuracy, but they show that the model can fail on modern voices.
+| Evaluation set | Balanced accuracy | EER |
+|---|---:|---:|
+| FoR-Norm test | 84.09% | 6.62% |
+| ASVspoof 2019 LA dev | 98.86% | 1.30% |
+| ASVspoof 2019 LA eval | 77.67% | 25.51% |
 
-The web app and the bot use the model trained only on FoR-Norm.
+The results differ across evaluation sets. In particular, the lower result on the official ASVspoof evaluation partition shows that performance on the development partition does not necessarily transfer to unseen evaluation conditions.
 
-## Hypothesis
+I also tested the updated model on additional real and generated recordings from sources outside the earlier test examples. In these manual checks, the model correctly classified the recordings I tested. These checks are encouraging, but they are not a substitute for a larger, documented evaluation with a fixed test set and reported class-specific metrics.
 
-I think the model relies on features specific to FoR-Norm, such as recording conditions, preprocessing or the synthesis methods used, instead of properties of fake speech in general. My experiments do not show which of these matters most. Next I want to equalise loudness and silence in all datasets, test on the official ASVspoof evaluation partition, add compression and noise to the training data and see which attack types cause the most errors.
+### Interpreting the metrics
+
+Accuracy alone can be misleading when the number of real and fake recordings is different. I therefore use:
+
+- **Balanced accuracy** — the average recall across the two classes.
+- **EER (Equal Error Rate)** — the error rate at the threshold where the false acceptance and false rejection rates are equal. Lower is better.
+
+The model's `predict_proba` outputs are scores from the classifier. Unless probability calibration is performed and evaluated, a score such as 0.99 should not be interpreted as a verified 99% chance that a recording is fake.
+
+## Limitations
+
+This project is a research prototype. Its prediction does not prove that a recording is genuine or synthetic.
+
+- Performance varies across datasets and evaluation partitions.
+- The ASVspoof development result is much stronger than the result on the official evaluation partition.
+- Manual checks on additional recordings are limited in size and should not be treated as a formal benchmark.
+- More testing is needed across independent TTS systems, languages, codecs, background noise and recording conditions.
+- The classifier's probability scores have not been established as calibrated probabilities.
 
 ## Quick start
 
@@ -87,7 +97,7 @@ I think the model relies on features specific to FoR-Norm, such as recording con
 git clone https://github.com/Kakajan556/audio-deepfake-detector.git
 cd audio-deepfake-detector
 python -m venv .venv
-.venv\Scripts\activate          # macOS/Linux: source .venv/bin/activate
+.venv\\Scripts\\activate          # macOS/Linux: source .venv/bin/activate
 pip install -r requirements.txt
 streamlit run app.py
 ```
@@ -96,7 +106,7 @@ The web app accepts WAV, FLAC and MP3 files.
 
 ### Telegram bot
 
-I made a Telegram bot for the model. Create a bot with [@BotFather](https://t.me/BotFather) and put its token in a `.env` file:
+The project also includes a Telegram bot. Create a bot with [@BotFather](https://t.me/BotFather) and put its token in a `.env` file:
 
 ```
 BOT_TOKEN=your_token
@@ -104,35 +114,11 @@ BOT_TOKEN=your_token
 
 Then run `python bot.py`. The bot accepts voice messages and audio files up to 20 MB. It works only while the script runs on my computer.
 
-## Reproducing the results
+## Reproducing the earlier experiments
 
-Download the datasets first: [FoR](https://bil.eecs.yorku.ca/datasets/), [ASVspoof 2019](https://doi.org/10.7488/ds/2555) and [LibriSpeech](https://www.openslr.org/12). The scripts contain local Windows paths, so change them to your own folders.
+Download the datasets first: [FoR](https://bil.eecs.yorku.ca/datasets/), [ASVspoof 2019](https://doi.org/10.7488/ds/2555) and [LibriSpeech](https://www.openslr.org/12). Some experiment scripts contain local paths, so change them to match your folders.
 
-1. Run `features_for.py` to extract the FoR-Norm features.
-2. In the same folder run `features_asv.py` and `features_dev.py`. They create the ASVspoof train and dev features.
-3. Run `train_for.py` to train on FoR-Norm and print the results of experiment 2.
-4. Run `train_mixed.py` for experiment 3 and `compare_models.py` for the model comparison.
-5. Run `experiment_13mfcc.py` for experiment 1.
-6. Move the model you want to use to `model/model_for.pkl`.
-
-## Files
-
-| File | Purpose |
-|---|---|
-| `app.py` | Streamlit app |
-| `bot.py` | Telegram bot |
-| `src/` | audio processing and prediction used by the bot |
-| `features_for.py` | features for FoR-Norm |
-| `features_asv.py` | features for ASVspoof train |
-| `features_dev.py` | features for ASVspoof dev |
-| `train_for.py` | training on FoR-Norm and evaluation |
-| `train_mixed.py` | training on FoR-Norm and ASVspoof |
-| `compare_models.py` | Random Forest and logistic regression compared |
-| `experiment_13mfcc.py` | speaker split experiment |
-
-## Limitations
-
-This is a research prototype, and its answer does not prove that a recording is real or fake. I did not test it on the official ASVspoof evaluation partition. I have not measured accuracy on compressed Telegram voice messages. The test on modern synthetic voices used only ten files.
+The earlier MFCC and baseline-model experiments are retained in the repository for comparison. Check the individual scripts for the exact inputs and outputs of each experiment.
 
 ## References
 
