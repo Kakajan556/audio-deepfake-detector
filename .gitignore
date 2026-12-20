@@ -5,3 +5,5 @@ __pycache__/
 .env
 datasets/
 experiments/
+data_v2/
+*.npy

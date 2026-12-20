@@ -1,4 +1,3 @@
-
 import asyncio
 import logging
 import os
@@ -9,12 +8,14 @@ from aiogram import Bot, Dispatcher, F
 from aiogram.types import Message
 from dotenv import load_dotenv
 
-from src.audio_processing import extract_features
-from src.prediction import load_model, predict_features
+from src.audio_processing import EXPECTED_FEATURE_COUNT_V2, extract_features_v2
+from src.prediction import load_model, load_threshold, predict_features
 
 
 BASE_DIR = Path(__file__).resolve().parent
-MODEL_PATH = BASE_DIR / "model" / "model_for.pkl"
+MODEL_PATH = BASE_DIR / "model" / "model_v2.pkl"
+META_PATH = BASE_DIR / "model" / "model_v2_meta.json"
+THRESHOLD = load_threshold(META_PATH, default=0.52)
 
 load_dotenv(BASE_DIR / ".env")
 BOT_TOKEN = os.getenv("BOT_TOKEN")
@@ -31,8 +32,10 @@ model = None
 
 
 def analyze_audio(audio_path):
-    features = extract_features(audio_path)
-    prediction, confidence, scores = predict_features(model, features)
+    features = extract_features_v2(audio_path)
+    prediction, confidence, scores = predict_features(
+        model, features, threshold=THRESHOLD
+    )
 
     if hasattr(prediction, "__len__"):
         prediction = prediction[0]
@@ -129,7 +132,7 @@ async def handle_audio(message: Message):
 async def main():
     global model
 
-    model = load_model(MODEL_PATH)
+    model = load_model(MODEL_PATH, expected_features=EXPECTED_FEATURE_COUNT_V2)
 
     logging.info("Model loaded successfully.")
     logging.info("Telegram bot is starting...")
